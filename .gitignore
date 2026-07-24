@@ -22,12 +22,6 @@ android/local.properties
 *.iml
 *.hprof
 
-tasks/sms*
-tasks/data*
-tasks/message*
-
-scripts
-
 # iOS
 ios/Pods/
 ios/build/

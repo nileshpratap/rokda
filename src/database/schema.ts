@@ -41,50 +41,6 @@ export async function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
     CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date(created_at));
   `);
 
-  // SMS Expense Tracking: Add source column to transactions
-  // Using try/catch since ALTER TABLE fails if column already exists
-  try {
-    await db.executeSql(
-      `ALTER TABLE transactions ADD COLUMN source TEXT NOT NULL DEFAULT 'manual';`,
-    );
-  } catch (_) {
-    // Column already exists — safe to ignore
-  }
-
-  // SMS Processing Log — deduplication and audit trail
-  await db.executeSql(`
-    CREATE TABLE IF NOT EXISTS sms_processing_log (
-      id TEXT PRIMARY KEY,
-      message_body TEXT NOT NULL,
-      message_hash TEXT NOT NULL UNIQUE,
-      sender TEXT NOT NULL,
-      processing_status TEXT NOT NULL DEFAULT 'pending',
-      extracted_amount REAL,
-      confidence REAL,
-      processing_comment TEXT,
-      arrived_at TEXT NOT NULL,
-      processed_at TEXT
-    );
-  `);
-
-  await db.executeSql(`
-    CREATE INDEX IF NOT EXISTS idx_sms_log_hash ON sms_processing_log(message_hash);
-  `);
-
-  await db.executeSql(`
-    CREATE INDEX IF NOT EXISTS idx_sms_log_arrived ON sms_processing_log(arrived_at);
-  `);
-
-  // SMS Settings — tracking enabled, processing mode
-  await db.executeSql(`
-    CREATE TABLE IF NOT EXISTS sms_settings (
-      id INTEGER PRIMARY KEY DEFAULT 1,
-      tracking_enabled INTEGER NOT NULL DEFAULT 0,
-      processing_mode TEXT NOT NULL DEFAULT 'confirm',
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
-
   dbInstance = db;
   return db;
 }
