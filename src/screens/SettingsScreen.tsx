@@ -5,10 +5,13 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
+  Switch,
+  NativeModules,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useBudgetStore } from '../store/budgetStore';
 import { isValidBudgetAmount } from '../domain/validators';
+import { useSmsSettingsStore } from '../sms/SmsSettingsStore';
 import type { RootStackParamList } from './HomeScreen';
 
 type SettingsScreenProps = NativeStackScreenProps<RootStackParamList, 'Settings'>;
@@ -143,7 +146,107 @@ export function SettingsScreen({ navigation }: SettingsScreenProps): React.JSX.E
             Current: {formatIndianCurrency(monthlyBudget)}
           </Text>
         )}
+
+        {/* SMS Tracking Section */}
+        <SmsSettingsSection navigation={navigation} />
       </View>
+    </View>
+  );
+}
+
+/**
+ * SMS Settings Section — Toggle tracking, select mode, check permissions.
+ */
+function SmsSettingsSection({ navigation }: { navigation: any }) {
+  const {
+    trackingEnabled,
+    processingMode,
+    permissionStatus,
+    setTrackingEnabled,
+    setProcessingMode,
+    refreshPermissionStatus,
+    loadSettings,
+  } = useSmsSettingsStore();
+
+  useEffect(() => {
+    loadSettings();
+    refreshPermissionStatus();
+  }, []);
+
+  const handleRequestPermissions = async () => {
+    try {
+      await NativeModules.SmsModule.requestSmsPermissions();
+      // Re-check after user responds
+      setTimeout(() => refreshPermissionStatus(), 1000);
+    } catch (_) {}
+  };
+
+  return (
+    <View style={styles.smsSection}>
+      <Text style={styles.sectionLabel}>SMS Tracking</Text>
+
+      {/* Permission status */}
+      <View style={styles.settingRow}>
+        <Text style={styles.settingLabel}>Permission</Text>
+        <Text style={[
+          styles.statusBadge,
+          permissionStatus === 'granted' ? styles.statusGranted : styles.statusDenied,
+        ]}>
+          {permissionStatus}
+        </Text>
+      </View>
+
+      {permissionStatus !== 'granted' && (
+        <TouchableOpacity
+          style={styles.permissionButton}
+          onPress={handleRequestPermissions}
+          accessibilityLabel="Request SMS permissions"
+          accessibilityRole="button">
+          <Text style={styles.permissionButtonText}>Grant SMS Permission</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Tracking toggle */}
+      <View style={styles.settingRow}>
+        <Text style={styles.settingLabel}>SMS Auto-Tracking</Text>
+        <Switch
+          value={trackingEnabled}
+          onValueChange={setTrackingEnabled}
+          trackColor={{ false: '#3A3A3A', true: '#890CBD' }}
+          thumbColor={trackingEnabled ? '#fff' : '#888'}
+          accessibilityLabel="Toggle SMS tracking"
+        />
+      </View>
+
+      {/* Processing mode */}
+      <View style={styles.settingRow}>
+        <Text style={styles.settingLabel}>Mode</Text>
+        <View style={styles.modeToggle}>
+          <TouchableOpacity
+            style={[styles.modeButton, processingMode === 'auto' && styles.modeActive]}
+            onPress={() => setProcessingMode('auto')}
+            accessibilityLabel="Set auto mode"
+            accessibilityRole="button">
+            <Text style={styles.modeText}>Auto</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.modeButton, processingMode === 'confirm' && styles.modeActive]}
+            onPress={() => setProcessingMode('confirm')}
+            accessibilityLabel="Set confirm mode"
+            accessibilityRole="button">
+            <Text style={styles.modeText}>Confirm</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Pending transactions link */}
+      <TouchableOpacity
+        style={styles.pendingLink}
+        onPress={() => navigation.navigate('PendingTransactions')}
+        accessibilityLabel="View pending SMS transactions"
+        accessibilityRole="button">
+        <Text style={styles.pendingLinkText}>View Pending Transactions →</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -230,6 +333,81 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#B0B0B0',
     marginTop: 20,
+  },
+  smsSection: {
+    marginTop: 32,
+    paddingTop: 24,
+    borderTopWidth: 1,
+    borderTopColor: '#3A3A3A',
+  },
+  settingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  settingLabel: {
+    fontSize: 15,
+    color: '#D0D0D0',
+  },
+  statusBadge: {
+    fontSize: 12,
+    fontWeight: '600',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  statusGranted: {
+    backgroundColor: '#1b5e20',
+    color: '#a5d6a7',
+  },
+  statusDenied: {
+    backgroundColor: '#4a1010',
+    color: '#ef9a9a',
+  },
+  permissionButton: {
+    backgroundColor: '#890CBD',
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  permissionButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  modeToggle: {
+    flexDirection: 'row',
+    backgroundColor: '#2A2A2A',
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  modeButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  modeActive: {
+    backgroundColor: '#890CBD',
+  },
+  modeText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  pendingLink: {
+    marginTop: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#3A3A3A',
+    borderRadius: 8,
+  },
+  pendingLinkText: {
+    color: '#890CBD',
+    fontSize: 14,
+    fontWeight: '500',
   },
 });
 

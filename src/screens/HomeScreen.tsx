@@ -18,6 +18,7 @@ import { TransactionList } from './TransactionList';
 export type RootStackParamList = {
   Home: undefined;
   Settings: undefined;
+  PendingTransactions: undefined;
 };
 
 type HomeScreenProps = NativeStackScreenProps<RootStackParamList, 'Home'>;

@@ -4,8 +4,13 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { PendingTransactionsScreen } from './src/screens/PendingTransactionsScreen';
 import { initializeDatabase } from './src/database/schema';
 import { useBudgetStore } from './src/store/budgetStore';
+import { purgeOlderThan } from './src/sms/SmsLogRepo';
+import * as SmsListener from './src/sms/SmsListener';
+import * as SmsLogRepo from './src/sms/SmsLogRepo';
+import { useSmsSettingsStore } from './src/sms/SmsSettingsStore';
 import type { RootStackParamList } from './src/screens/HomeScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -19,6 +24,22 @@ function App(): React.JSX.Element {
     async function bootstrap() {
       await initializeDatabase();
       await refresh();
+      // Purge old SMS logs (30-day retention)
+      try { await purgeOlderThan(30); } catch (_) {}
+      // Load SMS settings and start listener if enabled
+      try {
+        const smsSettings = useSmsSettingsStore.getState();
+        await smsSettings.loadSettings();
+        if (smsSettings.trackingEnabled && smsSettings.permissionStatus === 'granted') {
+          SmsListener.start({
+            findByHash: async (hash) => (await SmsLogRepo.findByHash(hash)) !== null,
+            insertLog: SmsLogRepo.insertLog,
+            addTransaction: useBudgetStore.getState().addTransaction,
+            getSettings: () => useSmsSettingsStore.getState(),
+            queueForConfirmation: () => {}, // Handled via pending screen polling
+          });
+        }
+      } catch (_) {}
       // Check budget after hydration to determine initial screen
       const budget = useBudgetStore.getState().monthlyBudget;
       if (budget === 0) {
@@ -46,6 +67,7 @@ function App(): React.JSX.Element {
       >
         <Stack.Screen name="Home" component={HomeScreen} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
+        <Stack.Screen name="PendingTransactions" component={PendingTransactionsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
