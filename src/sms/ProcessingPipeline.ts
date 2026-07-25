@@ -58,11 +58,30 @@ export async function processMessage(
 
   console.log('[Pipeline] Processing SMS from:', sms.sender, 'hash:', hash.slice(0, 8));
 
-  // 1. Dedup check
+  // 1. Dedup check — insert placeholder immediately to prevent race conditions
   const isDuplicate = await deps.findByHash(hash);
   if (isDuplicate) {
     console.log('[Pipeline] Duplicate — discarding');
     return { status: 'discarded', reason: 'Duplicate SMS (hash already exists)' };
+  }
+
+  // Reserve this hash immediately so concurrent duplicate broadcasts get blocked
+  try {
+    await deps.insertLog({
+      messageBody: sms.body,
+      messageHash: hash,
+      sender: sms.sender,
+      processingStatus: 'pending',
+      extractedAmount: null,
+      confidence: null,
+      processingComment: 'Processing...',
+      arrivedAt: now,
+      processedAt: null,
+    });
+  } catch (_) {
+    // UNIQUE constraint — another process already claimed this hash
+    console.log('[Pipeline] Duplicate (race) — discarding');
+    return { status: 'discarded', reason: 'Duplicate SMS (race condition)' };
   }
 
   // 2. Classify

@@ -67,7 +67,7 @@ export async function insertLog(
   const id = generateUUID();
 
   await db.executeSql(
-    `INSERT INTO sms_processing_log 
+    `INSERT OR REPLACE INTO sms_processing_log 
      (id, message_body, message_hash, sender, processing_status, extracted_amount, confidence, processing_comment, arrived_at, processed_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
