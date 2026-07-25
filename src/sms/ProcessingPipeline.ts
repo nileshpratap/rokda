@@ -9,6 +9,7 @@
 import { RawSms, ProcessingResult, ExtractionResult, SmsSettings } from './types';
 import { classifySms } from './SmsClassifier';
 import { extractAmount, extractAmountGeneric } from './PatternEngine';
+import { extractWithLlm } from './LlmFallback';
 import { validateExtraction } from './ValidationLayer';
 import { computeHash } from './SmsLogRepo';
 
@@ -55,14 +56,18 @@ export async function processMessage(
   const now = new Date().toISOString();
   const hash = computeHash(sms.body);
 
+  console.log('[Pipeline] Processing SMS from:', sms.sender, 'hash:', hash.slice(0, 8));
+
   // 1. Dedup check
   const isDuplicate = await deps.findByHash(hash);
   if (isDuplicate) {
+    console.log('[Pipeline] Duplicate — discarding');
     return { status: 'discarded', reason: 'Duplicate SMS (hash already exists)' };
   }
 
   // 2. Classify
   const classification = classifySms(sms.body, sms.sender);
+  console.log('[Pipeline] Classification:', classification.category, 'bank:', classification.bankName);
 
   // 3. If not debit → log and discard
   if (classification.category !== 'debit') {
@@ -85,10 +90,17 @@ export async function processMessage(
     };
   }
 
-  // 4. Extract amount — try PatternEngine first, then generic fallback
+  // 4. Extract amount — try PatternEngine first, then generic fallback, then LLM
   let extraction: ExtractionResult | null = extractAmount(sms.body, sms.sender);
+  console.log('[Pipeline] PatternEngine result:', extraction ? `₹${extraction.amount} (${extraction.confidence})` : 'null');
   if (!extraction) {
     extraction = extractAmountGeneric(sms.body);
+    if (extraction) console.log('[Pipeline] Generic fallback result:', `₹${extraction.amount}`);
+  }
+
+  // 4b. LLM fallback — delegate to on-device model when PatternEngine fails
+  if (!extraction) {
+    extraction = await extractWithLlm(sms.body);
   }
 
   // 5. No extraction → log failure
@@ -100,7 +112,7 @@ export async function processMessage(
       processingStatus: 'failed',
       extractedAmount: null,
       confidence: null,
-      processingComment: 'No amount extracted from debit SMS',
+      processingComment: 'No amount extracted from debit SMS (regex + LLM both failed)',
       arrivedAt: now,
       processedAt: now,
     });

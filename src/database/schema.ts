@@ -79,8 +79,8 @@ export async function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
   await db.executeSql(`
     CREATE TABLE IF NOT EXISTS sms_settings (
       id INTEGER PRIMARY KEY DEFAULT 1,
-      tracking_enabled INTEGER NOT NULL DEFAULT 0,
-      processing_mode TEXT NOT NULL DEFAULT 'confirm',
+      tracking_enabled INTEGER NOT NULL DEFAULT 1,
+      processing_mode TEXT NOT NULL DEFAULT 'auto',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
@@ -91,13 +91,11 @@ export async function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
 
 /**
  * Returns the initialized database instance.
- * Throws if `initializeDatabase()` has not been called yet.
+ * If not yet initialized, initializes it first.
  */
-export function getDatabase(): SQLite.SQLiteDatabase {
+export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
   if (!dbInstance) {
-    throw new Error(
-      'Database not initialized. Call initializeDatabase() first.',
-    );
+    return initializeDatabase();
   }
   return dbInstance;
 }

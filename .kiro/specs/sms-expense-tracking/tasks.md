@@ -290,7 +290,7 @@ The existing classifier, pattern engine, and amount parser scripts serve as refe
     - Handle load failures and runtime errors gracefully (log, continue)
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8_
 
-  - [ ]* 16.3 Wire LLM fallback into processing pipeline
+  - [x]* 16.3 Wire LLM fallback into processing pipeline
     - After PatternEngine returns null → delegate to LlmFallback.extractWithLlm()
     - Pass result through same ValidationLayer
     - _Requirements: 5.1, 5.7_

@@ -63,7 +63,7 @@ export function computeHash(text: string): string {
 export async function insertLog(
   entry: Omit<SmsLogEntry, 'id'>,
 ): Promise<string> {
-  const db = getDatabase();
+  const db = await getDatabase();
   const id = generateUUID();
 
   await db.executeSql(
@@ -94,7 +94,7 @@ export async function insertLog(
 export async function findByHash(
   hash: string,
 ): Promise<SmsLogEntry | null> {
-  const db = getDatabase();
+  const db = await getDatabase();
   const [results] = await db.executeSql(
     `SELECT * FROM sms_processing_log WHERE message_hash = ?`,
     [hash],
@@ -120,7 +120,7 @@ export async function updateStatus(
     processingComment?: string;
   },
 ): Promise<void> {
-  const db = getDatabase();
+  const db = await getDatabase();
   const now = new Date().toISOString();
 
   await db.executeSql(
@@ -143,7 +143,7 @@ export async function updateStatus(
  * Returns the number of deleted rows.
  */
 export async function purgeOlderThan(days: number): Promise<number> {
-  const db = getDatabase();
+  const db = await getDatabase();
   const [results] = await db.executeSql(
     `DELETE FROM sms_processing_log WHERE arrived_at < datetime('now', ? || ' days')`,
     [`-${days}`],
@@ -156,7 +156,7 @@ export async function purgeOlderThan(days: number): Promise<number> {
  * Get all pending transactions that need user confirmation.
  */
 export async function getPending(): Promise<SmsLogEntry[]> {
-  const db = getDatabase();
+  const db = await getDatabase();
   const [results] = await db.executeSql(
     `SELECT * FROM sms_processing_log WHERE processing_status = 'pending' ORDER BY arrived_at DESC`,
   );

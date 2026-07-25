@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Switch,
-  NativeModules,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useBudgetStore } from '../store/budgetStore';
@@ -173,12 +172,31 @@ function SmsSettingsSection({ navigation }: { navigation: any }) {
     refreshPermissionStatus();
   }, []);
 
+  // Re-check permissions when app comes back to foreground (after user grants in settings)
+  useEffect(() => {
+    const { AppState } = require('react-native');
+    const subscription = AppState.addEventListener('change', (nextState: string) => {
+      if (nextState === 'active') {
+        refreshPermissionStatus();
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
   const handleRequestPermissions = async () => {
-    try {
-      await NativeModules.SmsModule.requestSmsPermissions();
-      // Re-check after user responds
-      setTimeout(() => refreshPermissionStatus(), 1000);
-    } catch (_) {}
+    const { hasSmsPermission, requestSmsPermission } = require('../services/PermissionService');
+
+    const alreadyGranted = await hasSmsPermission();
+
+    if (alreadyGranted) {
+      console.log('[Permission] Already granted, refreshing status');
+      await refreshPermissionStatus();
+      return;
+    }
+
+    const granted = await requestSmsPermission();
+    console.log('[Permission] Final status:', granted ? 'GRANTED' : 'DENIED');
+    await refreshPermissionStatus();
   };
 
   return (
@@ -247,6 +265,27 @@ function SmsSettingsSection({ navigation }: { navigation: any }) {
         accessibilityRole="button">
         <Text style={styles.pendingLinkText}>View Pending Transactions →</Text>
       </TouchableOpacity>
+
+      {/* Debug: Simulate SMS */}
+      {__DEV__ && (
+        <TouchableOpacity
+          style={[styles.permissionButton, { backgroundColor: '#333', marginTop: 12 }]}
+          onPress={async () => {
+            const { DeviceEventEmitter } = require('react-native');
+            const amount = (Math.floor(Math.random() * 9900) + 100).toFixed(2);
+            const testSms = {
+              body: `Your a/c XXXX1234 has been debited by Rs.${amount} on 25-Jul-25 for UPI txn to Swiggy. Avl Bal: Rs.12,345.67 -ICICIT`,
+              sender: 'ICICIT',
+              timestamp: Date.now(),
+            };
+            console.log('[Debug] Simulating SMS:', testSms.body);
+            DeviceEventEmitter.emit('onSmsReceived', testSms);
+          }}
+          accessibilityLabel="Simulate test SMS"
+          accessibilityRole="button">
+          <Text style={styles.permissionButtonText}>🧪 Simulate Bank SMS</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }

@@ -28,6 +28,15 @@ export const ICICI_PATTERNS: PatternDefinition[] = [
     priority: 8,
   },
   {
+    id: 'icici-debited-by',
+    bankName: 'ICICI Bank',
+    senderPattern: /ICICIT/i,
+    amountPattern: /debited by Rs\.?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    merchantPattern: /(?:txn to|at|for)\s+(.+?)(?:\.|\s+Avl|\s+on|\s*$)/i,
+    transactionType: 'upi',
+    priority: 8,
+  },
+  {
     id: 'icici-inr-debit',
     bankName: 'ICICI Bank',
     senderPattern: /ICICIT/i,

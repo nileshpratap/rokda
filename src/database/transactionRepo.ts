@@ -42,7 +42,7 @@ export async function create(
   amount: number,
   description?: string,
 ): Promise<Transaction> {
-  const db = getDatabase();
+  const db = await getDatabase();
   const id = generateUUID();
   const now = new Date();
   // Store as local datetime string (YYYY-MM-DD HH:MM:SS) to match
@@ -73,7 +73,7 @@ export async function create(
  * Retrieves a transaction by its ID. Returns null if not found.
  */
 export async function getById(id: string): Promise<Transaction | null> {
-  const db = getDatabase();
+  const db = await getDatabase();
   const [results] = await db.executeSql(
     `SELECT id, amount, description, created_at FROM transactions WHERE id = ?`,
     [id],
@@ -90,7 +90,7 @@ export async function getById(id: string): Promise<Transaction | null> {
  * Retrieves all transactions for a given date (format: 'YYYY-MM-DD').
  */
 export async function getByDate(date: string): Promise<Transaction[]> {
-  const db = getDatabase();
+  const db = await getDatabase();
   const [results] = await db.executeSql(
     `SELECT id, amount, description, created_at FROM transactions WHERE date(created_at) = ?`,
     [date],
@@ -111,7 +111,7 @@ export async function getByDateRange(
   startDate: string,
   endDate: string,
 ): Promise<Transaction[]> {
-  const db = getDatabase();
+  const db = await getDatabase();
   const [results] = await db.executeSql(
     `SELECT id, amount, description, created_at FROM transactions WHERE date(created_at) >= ? AND date(created_at) <= ?`,
     [startDate, endDate],
@@ -133,7 +133,7 @@ export async function update(
   amount: number,
   description?: string,
 ): Promise<Transaction> {
-  const db = getDatabase();
+  const db = await getDatabase();
 
   await db.executeSql(
     `UPDATE transactions SET amount = ?, description = ? WHERE id = ?`,
@@ -151,6 +151,6 @@ export async function update(
  * Deletes a transaction by its ID.
  */
 export async function deleteTransaction(id: string): Promise<void> {
-  const db = getDatabase();
+  const db = await getDatabase();
   await db.executeSql(`DELETE FROM transactions WHERE id = ?`, [id]);
 }

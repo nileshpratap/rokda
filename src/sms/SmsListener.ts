@@ -36,7 +36,10 @@ export function start(deps: PipelineDeps): void {
       timestamp: event.timestamp || Date.now(),
     };
 
+    console.log('[SmsListener] Received event, body length:', sms.body.length, 'sender:', sms.sender);
+
     if (sms.body.trim().length > 0) {
+      console.log('[SmsListener] Enqueuing SMS');
       queue!.enqueue(sms);
     }
   });

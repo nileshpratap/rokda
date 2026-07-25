@@ -8,3 +8,4 @@ export * as SmsLogRepo from './SmsLogRepo';
 export { SmsQueue } from './SmsQueue';
 export { processMessage } from './ProcessingPipeline';
 export { prettyPrint } from './PrettyPrinter';
+export { extractWithLlm } from './LlmFallback';

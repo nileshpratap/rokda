@@ -18,12 +18,12 @@ export interface SmsSettingsState extends SmsSettings {
 }
 
 export const useSmsSettingsStore = create<SmsSettingsState>((set) => ({
-  trackingEnabled: false,
-  processingMode: 'confirm',
+  trackingEnabled: true,
+  processingMode: 'auto',
   permissionStatus: 'not_requested',
 
   setTrackingEnabled: async (enabled: boolean) => {
-    const db = getDatabase();
+    const db = await getDatabase();
 
     await db.executeSql(
       `INSERT OR REPLACE INTO sms_settings (id, tracking_enabled, processing_mode, updated_at)
@@ -42,7 +42,7 @@ export const useSmsSettingsStore = create<SmsSettingsState>((set) => ({
   },
 
   setProcessingMode: async (mode: 'auto' | 'confirm') => {
-    const db = getDatabase();
+    const db = await getDatabase();
 
     await db.executeSql(
       `INSERT OR REPLACE INTO sms_settings (id, tracking_enabled, processing_mode, updated_at)
@@ -55,15 +55,16 @@ export const useSmsSettingsStore = create<SmsSettingsState>((set) => ({
 
   refreshPermissionStatus: async () => {
     try {
-      const result = await SmsModule.checkSmsPermissions();
-      set({ permissionStatus: result.status });
+      const { hasSmsPermission } = require('../services/PermissionService');
+      const granted = await hasSmsPermission();
+      set({ permissionStatus: granted ? 'granted' : 'denied' });
     } catch (_) {
       set({ permissionStatus: 'not_requested' });
     }
   },
 
   loadSettings: async () => {
-    const db = getDatabase();
+    const db = await getDatabase();
 
     const [results] = await db.executeSql(
       `SELECT tracking_enabled, processing_mode FROM sms_settings WHERE id = 1`,
@@ -77,12 +78,13 @@ export const useSmsSettingsStore = create<SmsSettingsState>((set) => ({
       });
     }
 
-    // Also check native permission status
+    // Also check permission status
     try {
-      const permResult = await SmsModule.checkSmsPermissions();
-      set({ permissionStatus: permResult.status });
+      const { hasSmsPermission } = require('../services/PermissionService');
+      const granted = await hasSmsPermission();
+      set({ permissionStatus: granted ? 'granted' : 'denied' });
     } catch (_) {
-      // Native module unavailable
+      // Permission check unavailable
     }
   },
 }));

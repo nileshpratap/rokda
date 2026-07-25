@@ -30,7 +30,11 @@ function App(): React.JSX.Element {
       try {
         const smsSettings = useSmsSettingsStore.getState();
         await smsSettings.loadSettings();
-        if (smsSettings.trackingEnabled && smsSettings.permissionStatus === 'granted') {
+        await smsSettings.refreshPermissionStatus();
+        const { trackingEnabled, permissionStatus } = useSmsSettingsStore.getState();
+        console.log('[App] SMS tracking:', trackingEnabled, 'permission:', permissionStatus);
+        if (trackingEnabled && permissionStatus === 'granted') {
+          console.log('[App] Starting SmsListener');
           SmsListener.start({
             findByHash: async (hash) => (await SmsLogRepo.findByHash(hash)) !== null,
             insertLog: SmsLogRepo.insertLog,
@@ -38,8 +42,10 @@ function App(): React.JSX.Element {
             getSettings: () => useSmsSettingsStore.getState(),
             queueForConfirmation: () => {}, // Handled via pending screen polling
           });
+        } else {
+          console.log('[App] SmsListener NOT started — tracking:', trackingEnabled, 'perm:', permissionStatus);
         }
-      } catch (_) {}
+      } catch (e) { console.warn('[App] SMS init error:', e); }
       // Check budget after hydration to determine initial screen
       const budget = useBudgetStore.getState().monthlyBudget;
       if (budget === 0) {
